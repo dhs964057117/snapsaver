@@ -45,7 +45,18 @@ for (const [url, html] of htmlByUrl) {
   }
 }
 assert.equal(new Set(urls).size, urls.length, 'No duplicate sitemap URLs');
+assert.equal(urls.length, 13, 'Expected 13 high-value indexed URLs (en, zh-CN, zh-HK + guides/support + privacy)');
+const translations = JSON.parse(fs.readFileSync(path.join(source, 'translations.json'), 'utf8'));
+for (const lang of Object.keys(translations)) {
+  if (['en', 'zh-CN', 'zh-HK'].includes(lang)) continue;
+  const secondaryPath = path.join(root, lang, 'index.html');
+  assert.ok(fs.existsSync(secondaryPath), `Secondary locale page exists for users: ${lang}`);
+  const secondaryHead = fs.readFileSync(secondaryPath, 'utf8').split('</head>')[0];
+  assert.ok(/content="noindex,\s*follow"/.test(secondaryHead), `Secondary locale page must be noindex, follow: ${lang}`);
+  assert.ok(!urls.includes(`${origin}/${lang}/`), `Secondary locale page must not appear in sitemap: ${lang}`);
+}
 assert.ok(/noindex/.test(fs.readFileSync(path.join(root, '404.html'), 'utf8')), '404 is noindex');
+assert.ok(fs.existsSync(path.join(root, '_headers')), '_headers packaged');
 assert.ok(fs.statSync(path.join(root, 'assets/site.css')).size > 1000, 'Compiled CSS exists');
 assert.ok(fs.statSync(path.join(root, 'assets/site.js')).size < 5000, 'Small progressive enhancement script');
 for (const name of ['template.html', 'build.js', 'translations.json', 'incubator', '.mimocode', 'node_modules']) {

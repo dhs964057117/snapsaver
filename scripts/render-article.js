@@ -34,7 +34,7 @@ exports.renderArticle = (page, { variants, alternates, resourceLinks, resourceLa
     <article><h1 class="text-3xl sm:text-4xl font-bold leading-tight mb-6">${escape(page.title)}</h1><p class="text-lg text-slate-600 mb-10">${escape(page.description)}</p><div class="article-content">${page.body}</div></article>
     <nav class="mt-12 pt-8 border-t border-slate-200 flex flex-wrap gap-5" aria-label="${escape(labels.title)}">${resourceLinks(page.lang)}</nav>
   </main>
-  <footer class="max-w-3xl mx-auto px-6 py-8 text-sm text-slate-500"><nav class="flex flex-wrap gap-5" aria-label="Languages">${Object.entries(variants).map(([lang, url]) => `<a href="${url}" hreflang="${lang}" lang="${lang}" class="underline">${{ en: 'English', 'zh-CN': '简体中文', 'zh-HK': '繁體中文' }[lang]}</a>`).join(' ')}<a class="underline" href="/privacy/">${escape(labels.privacy)}</a></nav><p class="mt-6">© SnapSaver</p></footer>
+  <footer class="max-w-3xl mx-auto px-6 py-8 text-sm text-slate-500"><nav class="flex flex-wrap gap-5" aria-label="Languages">${Object.entries(variants).map(([lang, url]) => `<a href="${url}" hreflang="${lang}" lang="${lang}" class="underline">${{ en: 'English', 'zh-CN': '简体中文', 'zh-HK': '繁體中文' }[lang]}</a>`).join(' ')}<a class="underline" href="/privacy/">${escape(labels.privacy)}</a></nav><nav class="flex flex-wrap gap-5 mt-4 pt-4 border-t border-slate-200 text-xs" aria-label="More from SuanSuan Tools"><a class="underline" href="https://suanss.com/">SuanSuan Tools</a><a class="underline" href="https://imagetools.suanss.com/">CutImage</a><a class="underline" href="https://json.suanss.com/">DevTools</a></nav><p class="mt-6">© SnapSaver</p></footer>
 </body>
 </html>\n`;
 };

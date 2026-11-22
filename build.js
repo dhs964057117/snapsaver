@@ -6,6 +6,10 @@ const { renderArticle } = require('./scripts/render-article');
 
 const ORIGIN = 'https://snapsaver.suanss.com';
 const PLAY = 'https://play.google.com/store/apps/details?id=com.awesome.dhs.tools.snapsave';
+// Only index locales that have full localized guides and support documentation.
+// Secondary single-page translations stay accessible to users via the language switcher with noindex, follow.
+const INDEXED_HOME_LANGS = new Set(['en', 'zh-CN', 'zh-HK']);
+
 const template = fs.readFileSync(path.join(__dirname, 'template.html'), 'utf8');
 const translations = JSON.parse(fs.readFileSync(path.join(__dirname, 'translations.json'), 'utf8'));
 const langs = Object.keys(translations);
@@ -29,11 +33,14 @@ function record(url, html, variants) {
   manifest[url] = { hash, lastmod };
   indexable.push({ url, lastmod, variants });
 }
-function save(url, html, variants) {
+function writeHtml(url, html) {
   const file = `${url === '/' ? '' : url.slice(1)}index.html`;
   const fullPath = path.join(__dirname, file);
   fs.mkdirSync(path.dirname(fullPath), { recursive: true });
   fs.writeFileSync(fullPath, html, 'utf8');
+}
+function save(url, html, variants) {
+  writeHtml(url, html);
   record(url, html, variants);
 }
 function resourceLinks(lang) {
@@ -42,11 +49,31 @@ function resourceLinks(lang) {
   return pages.filter(p => p.lang === activeLang).map((p, i) =>
     `<a href="${p.path}"${activeLang !== lang ? ' hreflang="en" lang="en"' : ''} class="text-brand-600 dark:text-brand-400 underline underline-offset-4">${escape(labels.links[i])}${activeLang !== lang ? ' (English)' : ''}</a>`).join('\n');
 }
-const homeVariants = Object.fromEntries(langs.map(lang => [lang, home(lang)]));
+function topNavLinks(lang, mobile) {
+  const activeLang = helpLang(lang);
+  const guide = pages.find(p => p.lang === activeLang && p.group === 'download');
+  const support = pages.find(p => p.lang === activeLang && p.group === 'support');
+  const guideLabel = { en: 'Guides', 'zh-CN': '文档', 'zh-HK': '文件' }[activeLang];
+  const supportLabel = { en: 'Support', 'zh-CN': '支持', 'zh-HK': '支援' }[activeLang];
+  const cls = mobile
+    ? 'block px-3 py-3 font-medium text-brand-600 dark:text-brand-400 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg'
+    : 'text-sm font-medium text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300 transition-colors';
+  return `<a href="${guide.path}" class="${cls}">${escape(guideLabel)}</a>\n<a href="${support.path}" class="${cls}">${escape(supportLabel)}</a>`;
+}
+
+const indexedHomeVariants = Object.fromEntries(langs.filter(l => INDEXED_HOME_LANGS.has(l)).map(lang => [lang, home(lang)]));
+
 for (const lang of langs) {
   const content = translations[lang];
+  const isIndexed = INDEXED_HOME_LANGS.has(lang);
   let html = template.replace(/<html lang="[^"]+"/, `<html lang="${lang}"`);
-  html = html.replace('<!-- INJECT_HREFLANG -->', alternates(homeVariants));
+  if (!isIndexed) {
+    html = html.replace(
+      '<meta name="robots" content="index, follow, max-image-preview:large">',
+      '<meta name="robots" content="noindex, follow">'
+    );
+  }
+  html = html.replace('<!-- INJECT_HREFLANG -->', isIndexed ? alternates(indexedHomeVariants) : '');
   html = html.replace(/(<([a-z][a-z0-9]*)\b[^>]*data-i18n="([^"]+)"[^>]*>)[\s\S]*?(<\/\2>)/gi,
     (match, open, tag, key, close) => {
       if (!Object.hasOwn(content, key)) throw new Error(`Missing ${lang}.${key}`);
@@ -77,11 +104,19 @@ for (const lang of langs) {
   html = html.replace(/onchange="changeLanguage\(this.value\)"/g, 'data-language-select')
     .replace(/<option value="([^"]+)"/g, (match, optionLang) =>
       `<option value="${optionLang}" data-url="${home(optionLang)}"${optionLang === lang ? ' selected' : ''}`);
+  html = html.replace('<!-- INJECT_TOP_NAV_LINKS -->', topNavLinks(lang, false))
+    .replace('<!-- INJECT_MOBILE_NAV_LINKS -->', topNavLinks(lang, true));
   const labels = resourceLabels[helpLang(lang)];
   html = html.replace('<!-- INJECT_RESOURCES -->', `<section class="py-16 bg-white dark:bg-dark-bg"><div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"><h2 class="text-2xl font-bold mb-6"${helpLang(lang) !== lang ? ' lang="en"' : ''}>${escape(labels.title)}</h2><nav class="flex flex-wrap gap-6" aria-label="${escape(labels.title)}">${resourceLinks(lang)}</nav></div></section>`)
     .replace('<!-- INJECT_HELP_LINKS -->', resourceLinks(lang));
-  save(home(lang), html, homeVariants);
+
+  if (isIndexed) {
+    save(home(lang), html, indexedHomeVariants);
+  } else {
+    writeHtml(home(lang), html);
+  }
 }
+
 for (const page of pages) {
   const variants = Object.fromEntries(pages.filter(p => p.group === page.group).map(p => [p.lang, p.path]));
   save(page.path, renderArticle(page, { variants, alternates, resourceLinks, resourceLabels, home, escape, json, ORIGIN, PLAY }), variants);
@@ -93,4 +128,4 @@ ${indexable.map(({ url, lastmod, variants }) => `  <url>\n    <loc>${ORIGIN}${ur
 </urlset>\n`;
 fs.writeFileSync(path.join(__dirname, 'sitemap.xml'), sitemap);
 fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
-console.log(`Built ${indexable.length} indexable pages. Sitemap dates change only with page content.`);
+console.log(`Built ${indexable.length} indexable pages (+ ${langs.length - INDEXED_HOME_LANGS.size} secondary noindex locale pages).`);
