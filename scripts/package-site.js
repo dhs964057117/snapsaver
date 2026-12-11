@@ -12,7 +12,7 @@ const localeHomeFiles = Object.keys(translations).map(lang => lang === 'en' ? 'i
 const files = [...new Set([
   ...Object.keys(manifest).map(url => `${url.slice(1)}index.html`),
   ...localeHomeFiles,
-  '404.html', 'robots.txt', 'sitemap.xml', 'ads.txt', 'app-ads.txt', '_headers', 'favicon.svg',
+  '404.html', 'robots.txt', 'sitemap.xml', 'app-ads.txt', '_headers', 'favicon.svg',
   'assets/site.css', 'assets/site.js',
   'browse-web-fast.jpg', 'find-download.jpg', 'manage-play.jpg', 'preview-image.jpg'
 ])];

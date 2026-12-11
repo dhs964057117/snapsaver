@@ -88,6 +88,10 @@ for (const lang of langs) {
   html = html.replace(/(<link rel="canonical" href=")[^"]+/, `$1${canonical}`)
     .replace(/(<meta property="og:url" content=")[^"]+/, `$1${canonical}`)
     .replace(/(<meta name="twitter:url" content=")[^"]+/, `$1${canonical}`);
+  const faqItems = Array.from({ length: 8 }, (_, idx) => ({
+    q: content[`faq_q${idx + 1}`],
+    a: content[`faq_a${idx + 1}`]
+  })).filter(item => item.q && item.a);
   html = html.replace('<!-- INJECT_STRUCTURED_DATA -->', `<script type="application/ld+json">${json({
     '@context': 'https://schema.org',
     '@graph': [
@@ -98,7 +102,17 @@ for (const lang of langs) {
         operatingSystem: 'Android 7.0 or later', applicationCategory: 'UtilitiesApplication', inLanguage: lang,
         description: content.hero_desc, downloadUrl: PLAY, installUrl: PLAY, sameAs: [PLAY],
         image: `${ORIGIN}/preview-image.jpg`, screenshot: ['browse-web-fast.jpg', 'find-download.jpg', 'manage-play.jpg'].map(p => `${ORIGIN}/${p}`),
-        offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD', url: PLAY } }
+        offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD', url: PLAY } },
+      ...(faqItems.length ? [{
+        '@type': 'FAQPage',
+        '@id': `${canonical}#faq`,
+        inLanguage: lang,
+        mainEntity: faqItems.map(item => ({
+          '@type': 'Question',
+          name: item.q,
+          acceptedAnswer: { '@type': 'Answer', text: item.a }
+        }))
+      }] : [])
     ]
   })}</script>`);
   html = html.replace(/onchange="changeLanguage\(this.value\)"/g, 'data-language-select')
